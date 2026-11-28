@@ -6,7 +6,7 @@ It is built as an **unsigned IPA** for [LiveContainer](https://github.com/LiveCo
 
 ## Install
 
-1. Download `BudsDeck.ipa` from the latest release on your iPhone: `https://github.com/<owner>/buds-deck/releases/latest/download/BudsDeck.ipa`.
+1. On the iPhone, sign in to github.com in Safari (the repo is private), then download `BudsDeck.ipa` from <https://github.com/VadosKebaba/buds-deck/releases/latest>.
 2. In Files, tap the IPA, then **Share → LiveContainer**. Or open LiveContainer, tap **+** and pick the IPA.
 3. Launch BudsDeck from LiveContainer. Allow Bluetooth when asked. The prompt names LiveContainer.
 4. Pair the buds in **Settings → Bluetooth** as usual and take them out of the case.
