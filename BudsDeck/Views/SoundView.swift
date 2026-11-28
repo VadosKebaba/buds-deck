@@ -21,6 +21,7 @@ struct SoundView: View {
             .navigationTitle("Sound")
             .sheet(item: $editing) { target in
                 EQEditor(eq: target.eq, isNew: target.isNew)
+                    .environmentObject(buds)
             }
             .confirmationDialog("Delete this EQ?", isPresented: Binding(
                 get: { deleting != nil },

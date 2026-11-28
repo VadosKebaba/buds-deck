@@ -19,7 +19,9 @@ struct HomeView: View {
             }
             .navigationTitle(link.isReady ? buds.modelName : "BudsDeck")
             .refreshable { buds.refresh() }
-            .sheet(isPresented: $showConnect) { ConnectSheet() }
+            .sheet(isPresented: $showConnect) {
+                ConnectSheet().environmentObject(link)
+            }
         }
     }
 }
