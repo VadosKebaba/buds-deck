@@ -1,0 +1,10 @@
+.DS_Store
+build/
+dist/
+.build/
+.swiftpm/
+DerivedData/
+*.xcodeproj/
+*.xcworkspace/
+*.ipa
+BudsDeck/Info.plist

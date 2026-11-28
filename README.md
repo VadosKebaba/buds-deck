@@ -1,0 +1,59 @@
+# BudsDeck
+
+An iPhone app for **OnePlus Buds Pro 3** (and related OnePlus / OPPO / realme earbuds) that does the HeyMelody jobs: noise-control modes and strength, EQ presets, custom 6-band EQ, gestures, game mode, spatial audio, dual connection, find-my-buds, fit test, battery.
+
+It is built as an **unsigned IPA** for [LiveContainer](https://github.com/LiveContainer/LiveContainer). LiveContainer re-signs it with its own certificate, and its host app already has the Bluetooth permission and `bluetooth-central` background mode that this app needs.
+
+## Install
+
+1. Download `BudsDeck.ipa` from the latest release on your iPhone: `https://github.com/<owner>/buds-deck/releases/latest/download/BudsDeck.ipa`.
+2. In Files, tap the IPA, then **Share → LiveContainer**. Or open LiveContainer, tap **+** and pick the IPA.
+3. Launch BudsDeck from LiveContainer. Allow Bluetooth when asked. The prompt names LiveContainer.
+4. Pair the buds in **Settings → Bluetooth** as usual and take them out of the case.
+5. In BudsDeck, tap **Find my earbuds** and pick your buds. After the first time, it reconnects on its own.
+
+## How it works
+
+iOS doesn't let apps open the Bluetooth Classic (RFCOMM) channel the Android app uses. The buds also expose the same control protocol over **Bluetooth LE GATT**, and that is the route HeyMelody's iOS version takes. BudsDeck uses that route:
+
+| | UUID |
+|---|---|
+| Service | `0000079A-D102-11E1-9B23-00025B00A5A5` (0x079A is OPPO's Bluetooth company ID) |
+| Write (no response) | `0100079A-D102-11E1-9B23-00025B00A5A5` |
+| Notify | `0200079A-D102-11E1-9B23-00025B00A5A5` |
+
+Frames: `AA <len LEB128> 00 00 <cmd LE16> <seq> <payloadLen LE16> <payload>`. A response is the command with bit 15 set. On BLE the app sends handshake `0x0100`, then a legacy register frame `0x8500 00 B5 50 A0 69`, then subscribes to events (`0x0205`), and then reads all state.
+
+Everything protocol-related lives in `Packages/OPOKit` (pure Swift, unit-tested on Linux and macOS). The app target is just CoreBluetooth plus SwiftUI.
+
+## When something doesn't work
+
+Noise-control codes differ between models. The app ships two code tables: the standard OPPO one, and one for OnePlus Buds 4. If the mode shown on the Buds tab is wrong:
+
+1. Open **Lab**. Change noise modes with the stem gesture and watch **Noise mode (raw)**.
+2. Note which raw value belongs to which mode, or just **Copy log** / share it.
+3. That's enough to add a Buds Pro 3 table.
+
+The **Lab** tab also has handshake toggles, framed and raw command sending, a read-only query probe, the GATT table, and a full TX/RX log.
+
+## Build
+
+CI does this: `.github/workflows/build.yml` runs on `macos-15`, runs the OPOKit tests, generates the Xcode project with XcodeGen, builds unsigned for `iphoneos`, zips `Payload/BudsDeck.app` into `BudsDeck.ipa`, and publishes it as the `latest` release.
+
+Locally on a Mac:
+
+```sh
+brew install xcodegen && xcodegen generate && open BudsDeck.xcodeproj
+```
+
+Protocol tests on any machine with Swift: `swift test --package-path Packages/OPOKit`.
+
+## Credits
+
+Protocol details come from public work:
+
+- [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge): OPPO/realme headphone support (framing, battery, ANC, touch config).
+- [BudsLink](https://github.com/maniacx/BudsLink): EQ, custom EQ, feature switches, events, OnePlus Buds 4 codes.
+- [Cracking OPOv1](https://aasheesh.vercel.app/blog/oneplus-buds) ([repo](https://github.com/AasheeshLikePanner/cracked-oneplus-buds)): the BLE GATT characteristics and handshake.
+
+This app is not affiliated with OnePlus or OPPO.

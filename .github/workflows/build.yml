@@ -1,0 +1,64 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          swift --version
+
+      - name: Protocol tests
+        run: swift test --package-path Packages/OPOKit
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -quiet \
+            -project BudsDeck.xcodeproj \
+            -scheme BudsDeck \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package IPA
+        run: |
+          APP=build/Build/Products/Release-iphoneos/BudsDeck.app
+          test -d "$APP"
+          mkdir -p dist/Payload
+          cp -R "$APP" dist/Payload/
+          (cd dist && zip -qry ../BudsDeck.ipa Payload)
+          ls -la BudsDeck.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BudsDeck-ipa
+          path: BudsDeck.ipa
+
+      - name: Publish "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest BudsDeck.ipa \
+            --target "${{ github.sha }}" \
+            --title "BudsDeck build ${{ github.run_number }}" \
+            --notes "Unsigned IPA for LiveContainer. Commit ${{ github.sha }}."

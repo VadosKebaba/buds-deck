@@ -1,0 +1,48 @@
+name: BudsDeck
+options:
+  bundleIdPrefix: com.vadym
+  deploymentTarget:
+    iOS: "17.0"
+  createIntermediateGroups: true
+
+packages:
+  OPOKit:
+    path: Packages/OPOKit
+
+targets:
+  BudsDeck:
+    type: application
+    platform: iOS
+    sources:
+      - path: BudsDeck
+    dependencies:
+      - package: OPOKit
+    scheme: {}
+    info:
+      path: BudsDeck/Info.plist
+      properties:
+        CFBundleDisplayName: BudsDeck
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - bluetooth-central
+        NSBluetoothAlwaysUsageDescription: BudsDeck talks to your earbuds over Bluetooth to change noise control, EQ and gestures.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vadym.budsdeck
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Manual
+        CODE_SIGNING_ALLOWED: NO
+        CODE_SIGNING_REQUIRED: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
