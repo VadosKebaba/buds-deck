@@ -103,12 +103,11 @@ public struct ANCProfile: Identifiable, Hashable, Sendable {
     )
 
     /// Measured on real OnePlus Buds Pro 3 (product 064014, firmware 143.143.039): setting 01 reports
-    /// 0x0008 (off), 04 reports 0x0100 (transparency), 10 and 20 report themselves. 40 and 80 follow
-    /// the OnePlus Buds 4 pattern and still need confirming.
+    /// 0x0008 (off), 04 reports 0x0100 (transparency); 10, 20, 40 and 80 report themselves.
     public static let budsPro3 = ANCProfile(
         id: "budspro3",
         name: "OnePlus Buds Pro 3",
-        summary: "Off 01 · Transparency 04 · Adaptive 80 · Max 10 · Moderate 20 · Mild 40. Off, Transparency, Max and Moderate are confirmed on real buds.",
+        summary: "Off 01 · Transparency 04 · Adaptive 80 · Max 10 · Moderate 20 · Mild 40. All measured on real buds.",
         modes: [
             ANCMode(id: "off", title: "Off", group: .off, setBytes: [0x01], reportValues: [0x0008]),
             ANCMode(id: "transparency", title: "Transparency", group: .transparency, setBytes: [0x04], reportValues: [0x0100]),
