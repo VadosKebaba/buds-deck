@@ -36,8 +36,8 @@ struct GestureSections: View {
             }
         } else {
             ForEach(devices, id: \.self) { device in
-                Section("\(GestureNames.device(device)) bud") {
-                    ForEach(slots.filter { $0.device == device }) { slot in
+                Section {
+                    ForEach(slots.filter { $0.device == device }.sorted { $0.gesture < $1.gesture }) { slot in
                         Picker(GestureNames.gesture(slot.gesture, button: slot.button), selection: Binding(
                             get: { slot.action },
                             set: { buds.setGesture(slot, action: $0) }
@@ -46,6 +46,12 @@ struct GestureSections: View {
                                 Text(GestureNames.action(action)).tag(action)
                             }
                         }
+                    }
+                } header: {
+                    Text("\(GestureNames.device(device)) earbud gestures")
+                } footer: {
+                    if device == devices.last {
+                        Text("A pinch is a squeeze on the stem. Tap an action to change it; the buds save it immediately.")
                     }
                 }
             }

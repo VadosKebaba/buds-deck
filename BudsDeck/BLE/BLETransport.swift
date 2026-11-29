@@ -71,6 +71,7 @@ final class BLETransport: NSObject, ObservableObject {
     private var writeChar: CBCharacteristic?
     private var writeType: CBCharacteristicWriteType = .withoutResponse
     private var servicesLeft = 0
+    private var controlConfigured = false
     private var wantsScan = false
     private var userDisconnected = false
     private var readyWork: DispatchWorkItem?
@@ -191,41 +192,40 @@ final class BLETransport: NSObject, ObservableObject {
         }
     }
 
-    private func finishDiscovery(_ p: CBPeripheral) {
-        var summary: [String] = []
-        var preferred: CBCharacteristic?
-        var fallback: CBCharacteristic?
-        var subscribed = 0
-        for service in p.services ?? [] {
-            summary.append("Service \(service.uuid.uuidString)")
-            for c in service.characteristics ?? [] {
-                summary.append("   \(c.uuid.uuidString)  [\(Self.describe(c.properties))]")
-                let writable = c.properties.contains(.writeWithoutResponse) || c.properties.contains(.write)
-                if c.uuid == OPOUUID.write { preferred = c }
-                if service.uuid == OPOUUID.service, writable, fallback == nil { fallback = c }
-                let notifies = c.properties.contains(.notify) || c.properties.contains(.indicate)
-                let vendorService = service.uuid.data.count == 16
-                if notifies && (vendorService || c.uuid == OPOUUID.notify || c.uuid == OPOUUID.fe2c) {
-                    p.setNotifyValue(true, for: c)
-                    subscribed += 1
-                }
-            }
-        }
-        gattSummary = summary
-        log("GATT: \(p.services?.count ?? 0) services, subscribed to \(subscribed) notify characteristics")
-        guard let w = preferred ?? fallback else {
-            state = .failed("These earbuds don't expose the OnePlus/OPPO control service over Bluetooth LE.")
-            log("No 0000079A control service found")
+    /// Sets up the control service as soon as its characteristics are known; other services are
+    /// only read afterwards for the GATT table (one of them needs bonding and refuses notify).
+    private func configureControl(_ p: CBPeripheral, service: CBService) {
+        let chars = service.characteristics ?? []
+        let writer = chars.first { $0.uuid == OPOUUID.write }
+            ?? chars.first { $0.properties.contains(.writeWithoutResponse) || $0.properties.contains(.write) }
+        guard let w = writer else {
+            state = .failed("The control service has no writable characteristic.")
             return
         }
         writeChar = w
         writeType = w.properties.contains(.writeWithoutResponse) ? .withoutResponse : .withResponse
-        log("Writing to \(w.uuid.uuidString) \(writeType == .withoutResponse ? "without" : "with") response")
-        // Normally ready fires when the notify subscription is confirmed; this is the fallback.
-        let work = DispatchWorkItem { [weak self] in self?.markReady(reason: "timeout") }
+        var subscribed = 0
+        for c in chars where c.properties.contains(.notify) || c.properties.contains(.indicate) {
+            p.setNotifyValue(true, for: c)
+            subscribed += 1
+        }
+        log("Control service ready to configure: writing to \(w.uuid.uuidString.prefix(8)) \(writeType == .withoutResponse ? "without" : "with") response, \(subscribed) notify")
+        // Ready normally fires when the buds confirm the notify subscription; this is the fallback.
+        let work = DispatchWorkItem { [weak self] in self?.markReady(reason: "no notify confirmation") }
         readyWork?.cancel()
         readyWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6.0, execute: work)
+    }
+
+    private func updateSummary(_ p: CBPeripheral) {
+        var summary: [String] = []
+        for service in p.services ?? [] {
+            summary.append("Service \(service.uuid.uuidString)")
+            for c in service.characteristics ?? [] {
+                summary.append("   \(c.uuid.uuidString)  [\(Self.describe(c.properties))]")
+            }
+        }
+        gattSummary = summary
     }
 
     private func markReady(reason: String) {
@@ -327,18 +327,43 @@ extension BLETransport: CBPeripheralDelegate {
             return
         }
         let services = peripheral.services ?? []
-        servicesLeft = services.count
         if services.isEmpty {
             state = .failed("The device has no Bluetooth LE services.")
             return
         }
-        for s in services { peripheral.discoverCharacteristics(nil, for: s) }
+        controlConfigured = false
+        if let control = services.first(where: { $0.uuid == OPOUUID.service }) {
+            log("Found control service, reading it first")
+            peripheral.discoverCharacteristics(nil, for: control)
+        } else {
+            servicesLeft = services.count
+            for s in services { peripheral.discoverCharacteristics(nil, for: s) }
+        }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
         if let error { log("Characteristics for \(service.uuid.uuidString) failed: \(error.localizedDescription)") }
+        if service.uuid == OPOUUID.service && !controlConfigured {
+            controlConfigured = true
+            configureControl(peripheral, service: service)
+            let others = (peripheral.services ?? []).filter { $0.uuid != OPOUUID.service }
+            servicesLeft = others.count
+            for s in others { peripheral.discoverCharacteristics(nil, for: s) }
+            updateSummary(peripheral)
+            return
+        }
+        for c in service.characteristics ?? [] where c.uuid == OPOUUID.fe2c && c.properties.contains(.notify) {
+            peripheral.setNotifyValue(true, for: c)
+        }
         servicesLeft -= 1
-        if servicesLeft == 0 { finishDiscovery(peripheral) }
+        updateSummary(peripheral)
+        if servicesLeft <= 0 {
+            log("GATT: \(peripheral.services?.count ?? 0) services")
+            if !controlConfigured {
+                state = .failed("These earbuds don't expose the OnePlus/OPPO control service over Bluetooth LE.")
+                log("No 0000079A control service found")
+            }
+        }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
@@ -347,7 +372,7 @@ extension BLETransport: CBPeripheralDelegate {
             return
         }
         log("Notifications on for \(channelName(characteristic.uuid))")
-        if characteristic.uuid == OPOUUID.notify || characteristic.service?.uuid == OPOUUID.service {
+        if characteristic.service?.uuid == OPOUUID.service {
             markReady(reason: "notify enabled")
         }
     }

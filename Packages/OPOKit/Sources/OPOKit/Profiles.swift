@@ -97,7 +97,29 @@ public struct ANCProfile: Identifiable, Hashable, Sendable {
         ]
     )
 
-    public static let all: [ANCProfile] = [classic, buds4]
+    /// Measured on real OnePlus Buds Pro 3 (product 064014, firmware 143.143.039): setting 01 reports
+    /// 0x0008 (off), 04 reports 0x0100 (transparency), 10 and 20 report themselves. 40 and 80 follow
+    /// the OnePlus Buds 4 pattern and still need confirming.
+    public static let budsPro3 = ANCProfile(
+        id: "budspro3",
+        name: "OnePlus Buds Pro 3",
+        summary: "Off 01 · Transparency 04 · Adaptive 80 · Max 10 · Moderate 20 · Mild 40. Off, Transparency, Max and Moderate are confirmed on real buds.",
+        modes: [
+            ANCMode(id: "off", title: "Off", group: .off, setBytes: [0x01], reportValues: [0x0008]),
+            ANCMode(id: "transparency", title: "Transparency", group: .transparency, setBytes: [0x04], reportValues: [0x0100]),
+            ANCMode(id: "adaptive", title: "Adaptive", group: .noiseCancelling, setBytes: [0x80], reportValues: [0x80]),
+            ANCMode(id: "max", title: "Max", group: .noiseCancelling, setBytes: [0x10], reportValues: [0x10]),
+            ANCMode(id: "moderate", title: "Moderate", group: .noiseCancelling, setBytes: [0x20], reportValues: [0x20]),
+            ANCMode(id: "mild", title: "Mild", group: .noiseCancelling, setBytes: [0x40], reportValues: [0x40]),
+        ],
+        cycleOptions: [
+            ANCCycleOption(title: "Off", bit: 0x01),
+            ANCCycleOption(title: "Noise cancelling", bit: 0x02),
+            ANCCycleOption(title: "Transparency", bit: 0x04),
+        ]
+    )
+
+    public static let all: [ANCProfile] = [budsPro3, classic, buds4]
 
     public static func byID(_ id: String) -> ANCProfile {
         all.first { $0.id == id } ?? classic
@@ -116,6 +138,7 @@ public struct KnownModel: Sendable {
     public var presets: [EQPresetInfo]
 
     public static let table: [KnownModel] = [
+        KnownModel(productID: "064014", name: "OnePlus Buds Pro 3", profileID: "budspro3", presets: genericPresets),
         KnownModel(productID: "065414", name: "OnePlus Buds 4", profileID: "buds4", presets: [
             EQPresetInfo(id: 0, name: "Original"),
             EQPresetInfo(id: 1, name: "Serenade"),
@@ -134,13 +157,23 @@ public struct KnownModel: Sendable {
         return table.first { $0.productID.uppercased() == productID.uppercased() }
     }
 
-    /// Unknown models (including, for now, the Buds Pro 3): four numbered presets.
+    /// The buds don't report preset names, so models without a known list get numbered presets.
     public static let genericPresets: [EQPresetInfo] = [
-        EQPresetInfo(id: 0, name: "Preset 1 (usually Balanced)"),
+        EQPresetInfo(id: 0, name: "Preset 1"),
         EQPresetInfo(id: 1, name: "Preset 2"),
         EQPresetInfo(id: 2, name: "Preset 3"),
         EQPresetInfo(id: 3, name: "Preset 4"),
     ]
+}
+
+public enum WearNames {
+    /// Wear state byte. Seen values: 0/1/3 on realme (in case / out / in ear) and 5/7 on the
+    /// Buds Pro 3 (out / in ear), so bit 1 means "in ear" and bit 0 "out of the case".
+    public static func describe(_ value: UInt8) -> String {
+        if value & 0x02 != 0 { return "In ear" }
+        if value & 0x01 != 0 { return "Out of ear" }
+        return "In case"
+    }
 }
 
 public enum GestureNames {
@@ -156,12 +189,12 @@ public enum GestureNames {
     public static func gesture(_ g: UInt8, button: UInt8) -> String {
         let base: String
         switch g {
-        case 1: base = "Single press"
-        case 2: base = "Double press"
-        case 3: base = "Triple press"
-        case 4: base = "Press and hold"
+        case 1: base = "Single pinch"
+        case 2: base = "Double pinch"
+        case 3: base = "Triple pinch"
+        case 4: base = "Pinch and hold"
         case 5: base = "Swipe"
-        case 6: base = "Long hold"
+        case 6: base = "Long pinch and hold"
         default: base = "Gesture \(g)"
         }
         return button == 6 ? "\(base) (in a call)" : base

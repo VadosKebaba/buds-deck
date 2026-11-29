@@ -49,8 +49,8 @@ struct SoundView: View {
             } header: {
                 Text("Presets")
             } footer: {
-                if buds.knownModel == nil {
-                    Text("Preset names for this model aren't mapped yet, so they're numbered. The buds report preset \(buds.state.eqPreset.map { String($0) } ?? "–").")
+                if buds.presetsAreGeneric {
+                    Text("The buds don't send preset names, so they're numbered. The differences are subtle; for a clear change make a custom EQ below.")
                 }
             }
 
@@ -81,9 +81,35 @@ struct SoundView: View {
             } header: {
                 Text("Custom EQ")
             } footer: {
-                Text("Swipe a custom EQ to edit or delete it. Editing applies it to the buds.")
+                Text("The numbers are each band's gain in dB; all zeros means flat, so it sounds like no EQ. Swipe an EQ to edit or delete it. Editing applies it.")
             }
         }
+    }
+}
+
+/// Starting points for a custom EQ, defined by frequency so they fit any band layout.
+struct EQShape: Identifiable {
+    let name: String
+    /// Gains for bands up to 100 Hz, 300 Hz, 1.5 kHz, 5 kHz, 10 kHz, and above.
+    let gains: [Int]
+    var id: String { name }
+
+    private static let limits = [100, 300, 1500, 5000, 10000]
+
+    func gain(_ frequency: Int) -> Int {
+        let index = Self.limits.firstIndex { frequency <= $0 } ?? Self.limits.count
+        return gains[min(index, gains.count - 1)]
+    }
+
+    static var all: [EQShape] {
+        [
+            EQShape(name: "Flat", gains: [0, 0, 0, 0, 0, 0]),
+            EQShape(name: "Bass boost", gains: [6, 4, 1, 0, 0, 0]),
+            EQShape(name: "Vocals", gains: [-2, -1, 2, 3, 2, 0]),
+            EQShape(name: "Treble", gains: [0, 0, 0, 2, 4, 5]),
+            EQShape(name: "V-shape", gains: [5, 2, -1, -1, 2, 4]),
+            EQShape(name: "Podcast", gains: [-4, -1, 2, 3, 1, -2]),
+        ]
     }
 }
 
@@ -160,13 +186,20 @@ struct EQEditor: View {
                 }
 
                 Section {
-                    Button("Flatten all bands") {
-                        for i in eq.bands.indices { eq.bands[i].gain = 0 }
-                        if !isNew { apply() }
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(EQShape.all) { shape in
+                                Button(shape.name) { use(shape) }
+                                    .buttonStyle(.bordered)
+                            }
+                        }
+                        .padding(.vertical, 4)
                     }
                     if !isNew {
                         Toggle("Send each slider change", isOn: $livePreview)
                     }
+                } header: {
+                    Text("Quick shapes")
                 }
             }
             .navigationTitle(isNew ? "New EQ" : "Edit EQ")
@@ -188,6 +221,14 @@ struct EQEditor: View {
 
     private func apply() {
         buds.writeCustomEQ(eq, action: isNew ? .add : .modify)
+    }
+
+    private func use(_ shape: EQShape) {
+        for i in eq.bands.indices {
+            let gain = shape.gain(eq.bands[i].frequency)
+            eq.bands[i].gain = min(max(gain, eq.minGain), eq.maxGain)
+        }
+        if !isNew { apply() }
     }
 
     static func frequencyLabel(_ hz: Int) -> String {

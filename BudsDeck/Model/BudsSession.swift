@@ -109,7 +109,21 @@ final class BudsSession: ObservableObject {
     var profile: ANCProfile { ANCProfile.byID(profileID) }
     var knownModel: KnownModel? { KnownModel.lookup(state.productID) }
     var modelName: String { knownModel?.name ?? transport.connectedName ?? "Earbuds" }
-    var presets: [EQPresetInfo] { knownModel?.presets ?? KnownModel.genericPresets }
+
+    /// Built-in presets: the model's list, plus any other non-custom ID the buds have reported
+    /// (the Buds Pro 3 came up on preset 7, which isn't in the 0–3 range).
+    var presets: [EQPresetInfo] {
+        var list = knownModel?.presets ?? KnownModel.genericPresets
+        let customIDs = Set(state.customEQs.map(\.id))
+        for id in seenPresetIDs.sorted() where !customIDs.contains(id) && !list.contains(where: { $0.id == id }) {
+            list.append(EQPresetInfo(id: id, name: "Preset \(id + 1)"))
+        }
+        return list
+    }
+
+    var presetsAreGeneric: Bool {
+        knownModel == nil || knownModel?.presets == KnownModel.genericPresets
+    }
 
     var currentANCMode: ANCMode? {
         guard let anc = state.anc else { return nil }
@@ -118,8 +132,10 @@ final class BudsSession: ObservableObject {
 
     var ancRawText: String? {
         guard let anc = state.anc else { return nil }
-        return "0x" + Hex.string(anc.valueBytes, separator: "")
+        return String(format: "0x%04X", anc.value)
     }
+
+    @Published private(set) var seenPresetIDs: Set<UInt8> = []
 
     // MARK: Actions
 
@@ -173,22 +189,37 @@ final class BudsSession: ObservableObject {
     private func engineStateChanged(_ new: BudsState) {
         let productChanged = new.productID != nil && new.productID != state.productID
         state = new
-        if productChanged, let pid = new.productID { loadProfileChoice(for: pid) }
+        if productChanged, let pid = new.productID {
+            loadProfileChoice(for: pid)
+            seenPresetIDs = Set((UserDefaults.standard.array(forKey: "seenPresets.\(pid)") as? [Int] ?? []).map { UInt8($0) })
+        }
+        recordPresetIfBuiltIn(new)
     }
 
+    /// Remember built-in preset IDs the buds report, once the custom list is known (so custom IDs aren't mistaken for presets).
+    private func recordPresetIfBuiltIn(_ s: BudsState) {
+        guard let id = s.eqPreset, s.customEQListLoaded, let pid = s.productID,
+              !s.customEQs.contains(where: { $0.id == id }), !seenPresetIDs.contains(id) else { return }
+        seenPresetIDs.insert(id)
+        UserDefaults.standard.set(seenPresetIDs.map { Int($0) }, forKey: "seenPresets.\(pid)")
+    }
+
+    // Keys are versioned: v1 choices were made before the Buds Pro 3 table existed.
     private func loadProfileChoice(for pid: String) {
         let d = UserDefaults.standard
-        if let saved = d.string(forKey: "ancProfile.\(pid)") {
+        if let saved = d.string(forKey: "ancProfile.v2.\(pid)") {
             restoringProfile = true
             profileID = saved
             restoringProfile = false
         } else if let model = KnownModel.lookup(pid) {
+            restoringProfile = true
             profileID = model.profileID
+            restoringProfile = false
         }
     }
 
     private func saveProfileChoice() {
-        let key = state.productID.map { "ancProfile.\($0)" } ?? "ancProfile.default"
+        let key = state.productID.map { "ancProfile.v2.\($0)" } ?? "ancProfile.default"
         UserDefaults.standard.set(profileID, forKey: key)
     }
 

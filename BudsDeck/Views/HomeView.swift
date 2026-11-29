@@ -215,7 +215,8 @@ struct BatterySection: View {
                 HStack(alignment: .top) {
                     BatteryGauge(title: "Left", level: battery.left, wear: wearText(1))
                     BatteryGauge(title: "Right", level: battery.right, wear: wearText(2))
-                    BatteryGauge(title: "Case", level: battery.caseLevel, wear: nil)
+                    BatteryGauge(title: "Case", level: battery.caseLevel,
+                                 wear: battery.caseLevel == nil ? "Open the lid to read" : nil)
                 }
                 .padding(.vertical, 6)
             }
@@ -224,12 +225,7 @@ struct BatterySection: View {
 
     private func wearText(_ side: UInt8) -> String? {
         guard let state = buds.state.wear[side] else { return nil }
-        switch state {
-        case 0: return "In case"
-        case 1: return "Out of ear"
-        case 3: return "In ear"
-        default: return nil
-        }
+        return WearNames.describe(state)
     }
 }
 
@@ -312,7 +308,7 @@ struct NoiseSection: View {
 
     @ViewBuilder private var footer: some View {
         if let raw = buds.ancRawText, buds.currentANCMode == nil {
-            Text("The buds report mode \(raw), which isn't in the “\(buds.profile.name)” table. Try the other code table on the Lab tab.")
+            Text("The buds report mode \(raw), which isn't in the “\(buds.profile.name)” table. Pick another code table on the Lab tab.")
         } else if buds.state.anc == nil {
             Text("Mode not reported yet.")
         } else if let dynamic = buds.state.ancDynamic, buds.currentANCMode?.group == .noiseCancelling {

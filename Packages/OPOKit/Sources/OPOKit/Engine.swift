@@ -23,6 +23,7 @@ public struct BudsState: Equatable, Sendable {
     public var features: [UInt8: Bool] = [:]
     public var eqPreset: UInt8?
     public var customEQs: [CustomEQ] = []
+    public var customEQListLoaded = false
     public var gestures: [GestureSlot] = []
     public var firmwareRaw: String?
     public var firmwareVersion: String?
@@ -70,6 +71,8 @@ public final class BudsEngine {
     private var cancelTimer: Cancel?
     private var seq: UInt8 = 0
     private var linkUp = false
+    /// The buds sent their own 0x0500 register request and we answered it.
+    private var deviceRegistered = false
     private var parsers: [String: OPOFrameParser] = [:]
     private var lastFeed: [String: Date] = [:]
     private var recent: [(key: String, channel: String, at: Date)] = []
@@ -90,6 +93,7 @@ public final class BudsEngine {
         parsers.removeAll()
         lastFeed.removeAll()
         recent.removeAll()
+        deviceRegistered = false
         state = BudsState()
         log(.info, "Link ready, starting handshake")
         enqueue(OPOCmd.handshake, [], "Handshake")
@@ -291,6 +295,7 @@ public final class BudsEngine {
         case OPOCmd.response(OPOCmd.allEQInfo):
             if let list = OPOParse.customEQResponse(p) {
                 state.customEQs = list
+                state.customEQListLoaded = true
                 if let selected = list.first(where: { $0.selected }) { state.eqPreset = selected.id }
             }
         case OPOCmd.customEQNotify:
@@ -304,6 +309,7 @@ public final class BudsEngine {
         case OPOCmd.notificationEvent:
             handleEvent(f)
         case OPOCmd.deviceRegister:
+            deviceRegistered = true
             send(OPOFrame(command: OPOCmd.response(OPOCmd.deviceRegister), seq: f.seq,
                           payload: [0x00] + settings.registerToken), label: "Register reply")
         case OPOCmd.response(OPOCmd.setANC),
@@ -372,6 +378,11 @@ public final class BudsEngine {
     private func pump() {
         guard linkUp, inFlight == nil, !holding, !queue.isEmpty else { return }
         var req = queue.removeFirst()
+        if req.command == OPOCmd.response(OPOCmd.deviceRegister) && !req.expectsResponse && deviceRegistered {
+            log(.info, "Skipping legacy register: the buds already asked and got a reply")
+            pump()
+            return
+        }
         if req.delay > 0 {
             let wait = req.delay
             req.delay = 0

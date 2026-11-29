@@ -46,6 +46,7 @@ struct LabView: View {
 
     private var statusSection: some View {
         Section("Status") {
+            LabeledContent("App version", value: AppInfo.version)
             LabeledContent("Link", value: linkText)
             LabeledContent("Handshake", value: buds.state.handshakeOK ? "answered" : "no answer yet")
             LabeledContent("Frames received", value: "\(buds.state.framesReceived)")

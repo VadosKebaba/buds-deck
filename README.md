@@ -28,7 +28,7 @@ Everything protocol-related lives in `Packages/OPOKit` (pure Swift, unit-tested 
 
 ## When something doesn't work
 
-Noise-control codes differ between models. The app ships two code tables: the standard OPPO one, and one for OnePlus Buds 4. If the mode shown on the Buds tab is wrong:
+Noise-control codes differ between models. The app picks the table from the product ID the buds report. It knows the OnePlus Buds Pro 3 (`064014`, measured: off `01`→`0x0008`, transparency `04`→`0x0100`, Max `10`, Moderate `20`; Mild `40` and Adaptive `80` are inferred from the Buds 4). It also knows the OnePlus Buds 4, and it falls back to the standard OPPO table for anything else. If the mode shown on the Buds tab is wrong:
 
 1. Open **Lab**. Change noise modes with the stem gesture and watch **Noise mode (raw)**.
 2. Note which raw value belongs to which mode, or just **Copy log** / share it.
