@@ -129,6 +129,10 @@ public struct ANCProfile: Identifiable, Hashable, Sendable {
 public struct EQPresetInfo: Identifiable, Hashable, Sendable {
     public var id: UInt8
     public var name: String
+    public init(id: UInt8, name: String) {
+        self.id = id
+        self.name = name
+    }
 }
 
 public struct KnownModel: Sendable {
