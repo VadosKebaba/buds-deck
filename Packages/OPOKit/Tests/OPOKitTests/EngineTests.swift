@@ -156,6 +156,31 @@ final class EngineTests: XCTestCase {
         XCTAssertTrue(engine.state.customEQs.isEmpty)
     }
 
+    func testDockingABudRereadsBattery() {
+        var settings = EngineSettings()
+        settings.legacyRegister = false
+        engine.settings = settings
+        engine.linkReady()
+        while engine.pendingCount > 0 { reply([0x00]) }
+        // Right bud goes into the open case (state 0), case present (4).
+        let ev = OPOFrame(command: OPOCmd.notificationEvent, seq: 0x50,
+                          payload: [0x02, 0x03, 0x01, 0x07, 0x02, 0x00, 0x03, 0x04])
+        engine.receive(ev.encoded(), channel: "N")
+        XCTAssertEqual(sent.last?.command, 0x8204, "event acked right away")
+        clock.advance(1.0)
+        XCTAssertEqual(sent.last?.command, OPOCmd.battery, "battery re-read after the bud settles")
+        reply([0x00, 0x03, 0x01, 0x64, 0x02, 0xE3, 0x03, 0x37])
+        XCTAssertEqual(engine.state.battery.caseLevel, BatteryLevel(percent: 0x37, charging: false))
+        XCTAssertEqual(engine.state.battery.right, BatteryLevel(percent: 0x63, charging: true))
+
+        // The same wear state again doesn't trigger another read.
+        let count = sent.count
+        engine.receive(OPOFrame(command: OPOCmd.notificationEvent, seq: 0x51,
+                                payload: [0x02, 0x03, 0x01, 0x07, 0x02, 0x00, 0x03, 0x04]).encoded(), channel: "N")
+        clock.advance(2.0)
+        XCTAssertEqual(sent.count, count + 1, "only the ack")
+    }
+
     func testLinkLostClearsQueue() {
         engine.linkReady()
         XCTAssertGreaterThan(engine.pendingCount, 5)

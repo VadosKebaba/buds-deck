@@ -215,12 +215,20 @@ struct BatterySection: View {
                 HStack(alignment: .top) {
                     BatteryGauge(title: "Left", level: battery.left, wear: wearText(1))
                     BatteryGauge(title: "Right", level: battery.right, wear: wearText(2))
-                    BatteryGauge(title: "Case", level: battery.caseLevel,
-                                 wear: battery.caseLevel == nil ? "Open the lid to read" : nil)
+                    BatteryGauge(title: "Case", level: battery.caseLevel ?? buds.lastCase?.level,
+                                 wear: caseNote, stale: battery.caseLevel == nil)
                 }
                 .padding(.vertical, 6)
             }
         }
+    }
+
+    private var caseNote: String? {
+        if buds.state.battery.caseLevel != nil { return nil }
+        guard let last = buds.lastCase else { return "Dock a bud, lid open" }
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = .short
+        return "Seen " + formatter.localizedString(for: last.date, relativeTo: Date())
     }
 
     private func wearText(_ side: UInt8) -> String? {
@@ -233,6 +241,8 @@ struct BatteryGauge: View {
     let title: String
     let level: BatteryLevel?
     let wear: String?
+    /// Showing a remembered value rather than a live one.
+    var stale = false
 
     var body: some View {
         VStack(spacing: 6) {
@@ -243,6 +253,7 @@ struct BatteryGauge: View {
             }
             .gaugeStyle(.accessoryCircularCapacity)
             .tint(color)
+            .opacity(stale && level != nil ? 0.45 : 1)
             HStack(spacing: 3) {
                 if level?.charging == true {
                     Image(systemName: "bolt.fill").foregroundStyle(.green)

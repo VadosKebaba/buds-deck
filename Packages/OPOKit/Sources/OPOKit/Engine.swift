@@ -347,7 +347,14 @@ public final class BudsEngine {
         guard let event = OPOParse.event(f.payload) else { return }
         switch event {
         case .battery(let b): state.battery = state.battery.merged(with: b)
-        case .wearStatus(let w): state.wear.merge(w) { $1 }
+        case .wearStatus(let w):
+            let before = state.wear
+            state.wear.merge(w) { $1 }
+            // The case level is only known while a bud sits in the open case, and the buds don't
+            // always push it, so ask once the dock/undock has settled.
+            if state.wear != before {
+                enqueueUnique(OPOCmd.battery, [], "Battery (bud moved)", retries: 0, delay: 1.0)
+            }
         case .anc(let r): applyANC(r)
         case .fitTest(let r): state.fitResult = r
         case .gameMode(let on): state.features[FeatureID.gameMode] = on
@@ -370,9 +377,10 @@ public final class BudsEngine {
         pump()
     }
 
-    private func enqueueUnique(_ command: UInt16, _ payload: [UInt8], _ label: String, retries: Int = 1) {
+    private func enqueueUnique(_ command: UInt16, _ payload: [UInt8], _ label: String,
+                               retries: Int = 1, delay: Double = 0) {
         if queue.contains(where: { $0.command == command && $0.payload == payload }) { return }
-        enqueue(command, payload, label, retries: retries)
+        enqueue(command, payload, label, retries: retries, delay: delay)
     }
 
     private func pump() {

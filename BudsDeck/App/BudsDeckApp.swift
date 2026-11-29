@@ -2,7 +2,7 @@ import SwiftUI
 
 enum AppInfo {
     /// Keep in step with MARKETING_VERSION in project.yml (shown in Lab so updates are easy to confirm).
-    static let version = "0.2.0"
+    static let version = "0.2.1"
 }
 
 final class AppModel: ObservableObject {

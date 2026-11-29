@@ -137,6 +137,14 @@ final class BudsSession: ObservableObject {
 
     @Published private(set) var seenPresetIDs: Set<UInt8> = []
 
+    struct CaseReading {
+        let level: BatteryLevel
+        let date: Date
+    }
+
+    /// The case can only be read while a bud sits in it with the lid open, so keep the last value.
+    @Published private(set) var lastCase: CaseReading?
+
     // MARK: Actions
 
     func refresh() { engine.refreshAll() }
@@ -192,8 +200,29 @@ final class BudsSession: ObservableObject {
         if productChanged, let pid = new.productID {
             loadProfileChoice(for: pid)
             seenPresetIDs = Set((UserDefaults.standard.array(forKey: "seenPresets.\(pid)") as? [Int] ?? []).map { UInt8($0) })
+            lastCase = loadCaseReading(for: pid)
         }
         recordPresetIfBuiltIn(new)
+        recordCaseReading(new)
+    }
+
+    private func recordCaseReading(_ s: BudsState) {
+        guard let level = s.battery.caseLevel, let pid = s.productID else { return }
+        if let last = lastCase, last.level == level, Date().timeIntervalSince(last.date) < 60 { return }
+        lastCase = CaseReading(level: level, date: Date())
+        UserDefaults.standard.set([
+            "percent": level.percent,
+            "charging": level.charging,
+            "time": Date().timeIntervalSince1970,
+        ] as [String: Any], forKey: "caseBattery.\(pid)")
+    }
+
+    private func loadCaseReading(for pid: String) -> CaseReading? {
+        guard let d = UserDefaults.standard.dictionary(forKey: "caseBattery.\(pid)"),
+              let percent = d["percent"] as? Int,
+              let time = d["time"] as? Double else { return nil }
+        let level = BatteryLevel(percent: percent, charging: d["charging"] as? Bool ?? false)
+        return CaseReading(level: level, date: Date(timeIntervalSince1970: time))
     }
 
     /// Remember built-in preset IDs the buds report, once the custom list is known (so custom IDs aren't mistaken for presets).
