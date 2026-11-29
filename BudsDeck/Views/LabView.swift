@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Vadym (VadosKebaba)
+
 import SwiftUI
 import UIKit
 import OPOKit
@@ -24,6 +27,7 @@ struct LabView: View {
                 sendSection
                 gattSection
                 logSection
+                licenseSection
             }
             .navigationTitle("Lab")
             .toolbar {
@@ -187,6 +191,16 @@ struct LabView: View {
             }
         } header: {
             Text("Log (newest first)")
+        }
+    }
+
+    private var licenseSection: some View {
+        Section("About & license") {
+            Text("BudsDeck \(AppInfo.version) · Copyright © 2026 Vadym. Free software under the GNU AGPL v3.0 or later, with no warranty. Source: github.com/VadosKebaba/buds-deck")
+                .font(.footnote)
+            Text("Protocol work adapted from Gadgetbridge (AGPL-3.0), BudsLink (GPL-3.0) and the “Cracking OPOv1” write-up (MIT). Not affiliated with OnePlus, OPPO or realme.")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
         }
     }
 

@@ -1,3 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Copyright (C) 2026 Vadym (VadosKebaba)
+// Protocol logic adapted in part from Gadgetbridge (AGPL-3.0-or-later) and
+// BudsLink (GPL-3.0); see NOTICE.md for what came from where.
+
 import Foundation
 
 public enum ANCGroup: String, CaseIterable, Sendable {

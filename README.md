@@ -48,12 +48,12 @@ brew install xcodegen && xcodegen generate && open BudsDeck.xcodeproj
 
 Protocol tests on any machine with Swift: `swift test --package-path Packages/OPOKit`.
 
-## Credits
+## License and credits
 
-Protocol details come from public work:
+BudsDeck is free software under the **GNU AGPL v3.0 or later** (`LICENSE`). Parts of its protocol code are adapted from GPL/AGPL projects, so the whole app carries a compatible license. `NOTICE.md` lists exactly what came from where:
 
-- [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge): OPPO/realme headphone support (framing, battery, ANC, touch config).
-- [BudsLink](https://github.com/maniacx/BudsLink): EQ, custom EQ, feature switches, events, OnePlus Buds 4 codes.
-- [Cracking OPOv1](https://aasheesh.vercel.app/blog/oneplus-buds) ([repo](https://github.com/AasheeshLikePanner/cracked-oneplus-buds)): the BLE GATT characteristics and handshake.
+- [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0-or-later): OPPO/realme headphone support (framing, battery, firmware string, ANC, touch config), plus two test captures.
+- [BudsLink](https://github.com/maniacx/BudsLink) (GPL-3.0): EQ, custom EQ, feature switches, events, fit test, OnePlus Buds 4 codes.
+- [Cracking OPOv1](https://aasheesh.vercel.app/blog/oneplus-buds) ([repo](https://github.com/AasheeshLikePanner/cracked-oneplus-buds), MIT): the BLE GATT characteristics and handshake.
 
-This app is not affiliated with OnePlus or OPPO.
+This app is not affiliated with OnePlus, OPPO or realme.
